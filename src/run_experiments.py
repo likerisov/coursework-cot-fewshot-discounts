@@ -1,7 +1,6 @@
-"""Run the four prompt variants against an OpenAI-compatible chat-completions API.
+"""Run the four prompt variants against an API or a local Ollama server.
 
-The script requires user-supplied credentials in environment variables or a local
-.env file. It never writes secrets to the repository or to experiment logs.
+The four approaches and experiment log format are kept compatible with the project.
 """
 from __future__ import annotations
 
@@ -70,7 +69,89 @@ def parse_response(text: str) -> tuple[float | None, str]:
     return None, "not_parsed"
 
 
-def call_api(base_url: str, api_key: str, model: str, prompt: str, timeout: int) -> tuple[str, float, str | None]:
+def _post_json(endpoint: str, body: dict, api_key: str, timeout: int) -> dict:
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    request = Request(
+        endpoint,
+        data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+        headers=headers,
+        method="POST",
+    )
+    with urlopen(request, timeout=timeout) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+def call_api(
+    base_url: str,
+    api_key: str,
+    model: str,
+    prompt: str,
+    timeout: int,
+) -> tuple[str, float, str | None]:
+    """Call native Ollama API locally; use OpenAI-compatible API otherwise."""
+    started = time.perf_counter()
+    last_error = None
+
+    parsed = urlparse(base_url)
+    is_local_ollama = parsed.hostname in {"localhost", "127.0.0.1"} and (
+        parsed.port == 11434 or "11434" in (parsed.netloc or "")
+    )
+
+    if is_local_ollama:
+        # The native endpoint returns message.content separately from message.thinking.
+        # /no_think is important for Qwen3: it prevents reasoning from consuming
+        # the answer budget. We deliberately ignore the separate "thinking" field.
+        endpoint = f"{parsed.scheme or 'http'}://{parsed.netloc}/api/chat"
+        user_prompt = "/no_think\n\n" + prompt
+        body = {
+            "model": model,
+            "messages": [{"role": "user", "content": user_prompt}],
+            "stream": False,
+            "think": False,
+            "options": {
+                "temperature": 0,
+                "num_predict": 2000,
+            },
+        }
+        for attempt in range(3):
+            try:
+                payload = _post_json(endpoint, body, "", timeout)
+                message = payload.get("message") or {}
+                content = message.get("content", "")
+                if isinstance(content, list):
+                    content = "\n".join(
+                        part.get("text", "")
+                        for part in content
+                        if isinstance(part, dict)
+                    )
+                content = str(content or "").strip()
+                if content:
+                    return content, round(time.perf_counter() - started, 3), None
+
+                done_reason = payload.get("done_reason", "unknown")
+                thinking = message.get("thinking", "")
+                error = (
+                    "Ollama вернула пустой message.content; "
+                    f"done_reason={done_reason!r}; "
+                    f"thinking_length={len(thinking) if isinstance(thinking, str) else 0}"
+                )
+                return "", round(time.perf_counter() - started, 3), error
+
+            except HTTPError as exc:
+                body_text = exc.read().decode("utf-8", errors="replace")[:1500]
+                last_error = f"HTTP {exc.code}: {body_text}"
+                if exc.code not in (429, 500, 502, 503, 504) or attempt == 2:
+                    break
+            except (URLError, TimeoutError, KeyError, IndexError, json.JSONDecodeError) as exc:
+                last_error = f"{type(exc).__name__}: {exc}"
+                if attempt == 2:
+                    break
+            time.sleep((2 ** attempt) + random.random() * 0.25)
+
+        return "", round(time.perf_counter() - started, 3), last_error
+
     endpoint = base_url.rstrip("/")
     if not endpoint.endswith("/chat/completions"):
         endpoint += "/chat/completions"
@@ -78,43 +159,57 @@ def call_api(base_url: str, api_key: str, model: str, prompt: str, timeout: int)
         "model": model,
         "messages": [{"role": "user", "content": prompt}],
         "temperature": 0,
-        "max_tokens": 700,
+        "max_tokens": 2000,
     }
-    request = Request(
-        endpoint,
-        data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
-        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-        method="POST",
-    )
-    started = time.perf_counter()
-    last_error = None
-    for attempt in range(4):
+    for attempt in range(3):
         try:
-            with urlopen(request, timeout=timeout) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-            content = payload["choices"][0]["message"]["content"]
+            payload = _post_json(endpoint, body, api_key, timeout)
+            message = payload["choices"][0]["message"]
+            content = message.get("content", "")
             if isinstance(content, list):
-                content = "\n".join(part.get("text", "") for part in content if isinstance(part, dict))
-            return str(content), round(time.perf_counter() - started, 3), None
+                content = "\n".join(
+                    part.get("text", "")
+                    for part in content
+                    if isinstance(part, dict)
+                )
+            content = str(content or "").strip()
+            if content:
+                return content, round(time.perf_counter() - started, 3), None
+
+            finish_reason = payload["choices"][0].get("finish_reason", "unknown")
+            reasoning = message.get("reasoning", message.get("thinking", ""))
+            error = (
+                "API вернул пустой content; "
+                f"finish_reason={finish_reason!r}; "
+                f"reasoning_length={len(reasoning) if isinstance(reasoning, str) else 0}"
+            )
+            return "", round(time.perf_counter() - started, 3), error
+
         except HTTPError as exc:
             body_text = exc.read().decode("utf-8", errors="replace")[:1500]
             last_error = f"HTTP {exc.code}: {body_text}"
-            if exc.code not in (429, 500, 502, 503, 504) or attempt == 3:
+            if exc.code not in (429, 500, 502, 503, 504) or attempt == 2:
                 break
         except (URLError, TimeoutError, KeyError, IndexError, json.JSONDecodeError) as exc:
             last_error = f"{type(exc).__name__}: {exc}"
-            if attempt == 3:
+            if attempt == 2:
                 break
         time.sleep((2 ** attempt) + random.random() * 0.25)
+
     return "", round(time.perf_counter() - started, 3), last_error
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--limit", type=int, default=0, help="Limit products (0 = all)")
-    parser.add_argument("--approach", choices=tuple(PROMPT_FILES), default=None, help="Run only one prompting approach (useful for a low-cost API smoke test)")
-    parser.add_argument("--repeat", type=int, default=1, help="Runs per product/prompt; use 3 for a more stable comparison")
-    parser.add_argument("--timeout", type=int, default=90)
+    parser.add_argument(
+        "--approach",
+        choices=tuple(PROMPT_FILES),
+        default=None,
+        help="Run only one prompting approach",
+    )
+    parser.add_argument("--repeat", type=int, default=1, help="Runs per product/prompt")
+    parser.add_argument("--timeout", type=int, default=120)
     parser.add_argument("--dry-run", action="store_true", help="Render prompts without calling a model")
     parser.add_argument("--output", type=Path, default=ROOT / "results" / "llm_runs.jsonl")
     args = parser.parse_args()
@@ -126,6 +221,7 @@ def main() -> int:
     products = load_products(ROOT / "data" / "slow_moving.csv")
     if args.limit:
         products = products[:args.limit]
+
     prompts = {key: load_prompt(path) for key, path in PROMPT_FILES.items()}
     if args.approach:
         prompts = {args.approach: prompts[args.approach]}
@@ -133,13 +229,21 @@ def main() -> int:
     api_key = os.getenv("LLM_API_KEY", "")
     base_url = os.getenv("LLM_BASE_URL", "https://api.openai.com/v1")
     model = os.getenv("LLM_MODEL", "")
+
     if not args.dry_run and (not api_key or not model):
-        print("Не заданы LLM_API_KEY и/или LLM_MODEL. Создайте локальный .env по образцу .env.example.", file=sys.stderr)
+        print(
+            "Не заданы LLM_API_KEY и/или LLM_MODEL. "
+            "Создайте локальный .env по образцу .env.example.",
+            file=sys.stderr,
+        )
         return 2
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     total = len(products) * len(prompts) * args.repeat
-    print(f"План: {len(products)} товаров × {len(prompts)} подхода × {args.repeat} повтор(а) = {total} запросов")
+    print(
+        f"План: {len(products)} товаров × {len(prompts)} подхода × "
+        f"{args.repeat} повтор(а) = {total} запросов"
+    )
     provider_host = urlparse(base_url).netloc or "not_set"
 
     with args.output.open("a", encoding="utf-8") as handle:
@@ -168,11 +272,16 @@ def main() -> int:
                         "model": model or None,
                         "provider_host": provider_host if not args.dry_run else None,
                     }
+
                     if args.dry_run:
                         record.update({"status": "dry_run", "rendered_prompt": rendered})
                     else:
-                        raw, latency, error = call_api(base_url, api_key, model, rendered, args.timeout)
-                        discount, parse_method = parse_response(raw) if raw else (None, "no_response")
+                        raw, latency, error = call_api(
+                            base_url, api_key, model, rendered, args.timeout
+                        )
+                        discount, parse_method = (
+                            parse_response(raw) if raw else (None, "no_response")
+                        )
                         record.update({
                             "status": "ok" if raw and not error else "error",
                             "latency_seconds": latency,
@@ -181,11 +290,19 @@ def main() -> int:
                             "parse_method": parse_method,
                             "error": error,
                         })
+
                     handle.write(json.dumps(record, ensure_ascii=False) + "\n")
                     handle.flush()
-                    print(f"[{counter}/{total}] {product.product_id} / {approach} / run {repetition}: {record['status']}")
+                    print(
+                        f"[{counter}/{total}] {product.product_id} / {approach} / "
+                        f"run {repetition}: {record['status']}"
+                    )
+                    if record.get("status") == "error":
+                        print(f"  Причина: {record.get('error')}", file=sys.stderr)
+
     print(f"Журнал сохранён: {args.output}")
     return 0
+
 
 if __name__ == "__main__":
     raise SystemExit(main())
