@@ -1,0 +1,9 @@
+{
+  "recorded_date": "2026-12-10",
+  "cpu": "AMD Ryzen 5 5500",
+  "physical_memory_bytes": 17068158976,
+  "gpu": "AMD Radeon RX 6600",
+  "driver_version": "32.0.21045.5002",
+  "os": "Windows NT 10.0.26300",
+  "note": "CIM observations. Per-model GGUF metadata and Ollama process snapshots are stored separately."
+}

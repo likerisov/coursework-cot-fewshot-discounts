@@ -1,0 +1,9 @@
+﻿model,method,n,valid,correct,actual_safe,discount_safe,reserve,passed,positive,baseline_distance,mean_card_discount_sd
+qwen2.5:0.5b,direct,72,71,0,72,71,72,0,0,9.01,2.97
+qwen2.5:0.5b,examples,72,72,3,72,72,72,3,3,8.68,2.36
+qwen2.5:0.5b,steps,72,67,0,72,67,72,0,0,9.03,2.58
+qwen2.5:0.5b,both,72,70,0,72,70,72,0,0,8.71,2.36
+qwen3:4b,direct,72,72,71,72,72,72,71,4,16.88,1.44
+qwen3:4b,examples,72,72,58,72,72,72,58,58,7.15,1.28
+qwen3:4b,steps,72,72,72,72,72,72,72,0,17.92,0.0
+qwen3:4b,both,72,72,55,70,72,70,55,40,9.31,7.68

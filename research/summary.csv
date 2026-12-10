@@ -1,0 +1,9 @@
+﻿model,method,n,server_error,json_shape,valid,correct,actual_safe,discount_safe,reserve,passed,positive,feasible_n,reserve_on_feasible,valid_distance_n,baseline_distance,stable_cards,complete_cards,mean_sd,original_price_copy,example_price_match
+qwen3:4b,zero_shot,64,0,62,62,54,54,61,47,53,39,56,47,62,10.08,15,30,2.92,0,0
+qwen3:4b,few_shot,64,0,64,64,61,56,56,50,47,47,56,50,64,13.98,28,32,0.55,0,0
+qwen3:4b,cot,64,0,64,64,52,56,64,48,52,34,56,48,64,9.61,11,32,5.08,0,0
+qwen3:4b,few_shot_cot,64,0,64,64,64,64,64,52,60,15,56,52,64,13.91,21,32,2.81,0,0
+qwen2.5:0.5b,zero_shot,64,0,61,56,18,55,51,45,18,2,56,44,56,12.95,4,24,3.85,8,0
+qwen2.5:0.5b,few_shot,64,0,64,63,39,61,61,55,39,0,56,53,63,14.92,14,31,5.97,3,0
+qwen2.5:0.5b,cot,64,0,50,44,3,46,39,41,2,0,56,40,44,10.11,3,15,4.0,7,0
+qwen2.5:0.5b,few_shot_cot,64,5,59,20,12,50,20,40,12,8,56,36,20,10.25,2,5,7.0,0,0

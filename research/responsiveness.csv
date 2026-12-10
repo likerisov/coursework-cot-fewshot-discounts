@@ -1,0 +1,17 @@
+﻿model,method,factor,expected_pairs,valid_pairs,increase,tie,decrease
+qwen3:4b,zero_shot,age,16,14,4,5,5
+qwen3:4b,zero_shot,coverage,16,15,2,7,6
+qwen3:4b,few_shot,age,16,16,2,14,0
+qwen3:4b,few_shot,coverage,16,16,2,14,0
+qwen3:4b,cot,age,16,16,6,3,7
+qwen3:4b,cot,coverage,16,16,5,4,7
+qwen3:4b,few_shot_cot,age,16,16,2,11,3
+qwen3:4b,few_shot_cot,coverage,16,16,3,5,8
+qwen2.5:0.5b,zero_shot,age,16,14,3,7,4
+qwen2.5:0.5b,zero_shot,coverage,16,12,2,7,3
+qwen2.5:0.5b,few_shot,age,16,16,1,9,6
+qwen2.5:0.5b,few_shot,coverage,16,16,2,8,6
+qwen2.5:0.5b,cot,age,16,9,1,4,4
+qwen2.5:0.5b,cot,coverage,16,9,6,1,2
+qwen2.5:0.5b,few_shot_cot,age,16,2,0,1,1
+qwen2.5:0.5b,few_shot_cot,coverage,16,4,1,1,2

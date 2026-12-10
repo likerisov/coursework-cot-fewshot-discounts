@@ -1,0 +1,5 @@
+﻿model,metric,comparison,difference_pp,lower,upper,clusters
+qwen3:4b,passed,few_shot minus cot,-7.81,-36.54,15.28,16
+qwen3:4b,positive,few_shot minus cot,20.31,-3.12,40.62,16
+qwen2.5:0.5b,passed,few_shot minus cot,57.81,41.18,75.0,16
+qwen2.5:0.5b,positive,few_shot minus cot,0,0,0,16
