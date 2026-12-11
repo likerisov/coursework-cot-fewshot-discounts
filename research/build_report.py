@@ -14,7 +14,7 @@ from docx.oxml.ns import qn
 from run import METHODS, MODELS, template
 
 ROOT=Path(__file__).resolve().parent
-PATH=ROOT.parent/'coursework/Курсовая работа Байков.docx'
+PATH=ROOT.parent/'coursework/КурсовойПроект_Байков_1курс.docx'
 NAMES=dict(zip(METHODS,['Zero-shot','Few-shot','CoT','Few-shot + CoT']))
 
 
